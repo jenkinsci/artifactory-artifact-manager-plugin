@@ -11,10 +11,13 @@ import com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import hudson.model.User;
 import java.io.Serializable;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import jenkins.model.ArtifactManagerConfiguration;
+import jenkins.model.experimentalflags.UserExperimentalFlagsProperty;
 import org.awaitility.Awaitility;
 import org.htmlunit.html.DomElement;
 import org.htmlunit.html.DomNode;
@@ -173,8 +176,12 @@ class ArtifactoryArtifactReferenceUiRealJenkinsTest {
                 assertIconPresent(buildPage);
             }
 
-            // Verify the job overview page is decorated too
-            try (JenkinsRule.WebClient webClient = rule.createWebClient()) {
+            // Verify the classic job overview page is decorated too. The new job page, enabled by default since
+            // Jenkins 2.596, leaves the artifact list to the build page.
+            rule.jenkins.setSecurityRealm(rule.createDummySecurityRealm());
+            User.getById("classic", true)
+                    .addProperty(new UserExperimentalFlagsProperty(Map.of("new-job-page.flag", "false")));
+            try (JenkinsRule.WebClient webClient = rule.createWebClient().login("classic")) {
                 HtmlPage jobPage = webClient.goTo(job.getUrl());
                 waitForIcon(jobPage);
                 assertIconPresent(jobPage);
